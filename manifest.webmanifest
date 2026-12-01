@@ -1,0 +1,17 @@
+{
+  "name": "単語帳 한日",
+  "short_name": "単語帳",
+  "description": "韓国語・日本語の通訳用単語帳（オフライン対応）",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F1A26",
+  "theme_color": "#0F1A26",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

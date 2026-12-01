@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1A26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="単語帳">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>単語帳 한日</title>
+<style>
+:root {
+  --bg: #EEF1F5; --surface: #FFFFFF; --ink: #18222F; --muted: #5B6878;
+  --line: #D3D9E1; --accent: #B8730F; --accent-soft: #F6E6CC; --mark: #FBE3B8;
+  --danger: #B3261E; --chip: #E2E7EE;
+  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Apple SD Gothic Neo", "Noto Sans JP", "Noto Sans KR", "Yu Gothic UI", "Malgun Gothic", "Meiryo", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1A26; --surface: #182636; --ink: #E6EBF1; --muted: #93A1B2;
+    --line: #2A3A4D; --accent: #F0A93B; --accent-soft: #3A2E1A; --mark: #5A4318;
+    --danger: #FF8A80; --chip: #22344A; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1A26; --surface: #182636; --ink: #E6EBF1; --muted: #93A1B2;
+  --line: #2A3A4D; --accent: #F0A93B; --accent-soft: #3A2E1A; --mark: #5A4318;
+  --danger: #FF8A80; --chip: #22344A; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font);
+  font-size: 16px; line-height: 1.6; -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hidden { display: none !important; }
+
+/* Top search bar */
+header.top {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.searchrow { display: flex; gap: 8px; align-items: center; }
+.searchbox {
+  flex: 1; display: flex; align-items: center; background: var(--surface);
+  border: 1.5px solid var(--line); border-radius: 12px; padding: 0 6px 0 12px; min-height: 50px;
+}
+.searchbox:focus-within { border-color: var(--accent); }
+.searchbox { min-width: 0; }
+.searchbox input::-webkit-search-cancel-button, .searchbox input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.searchbox input {
+  flex: 1; border: 0; background: transparent; outline: none; font-size: 18px;
+  min-width: 0; padding: 10px 0;
+}
+.iconbtn {
+  border: 0; background: transparent; width: 40px; height: 40px; border-radius: 10px;
+  display: grid; place-items: center; color: var(--muted);
+}
+.iconbtn svg { width: 22px; height: 22px; }
+.mic {
+  width: 50px; height: 50px; border-radius: 50%; border: 1.5px solid var(--line);
+  background: var(--surface); display: grid; place-items: center; position: relative; flex: none;
+}
+.mic svg { width: 22px; height: 22px; color: var(--muted); }
+.mic { transition: box-shadow .2s, background .2s; }
+.mic.on { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft), 0 0 20px var(--accent); }
+.mic.on svg { color: #1A1206; }
+.lang {
+  border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px;
+  height: 50px; padding: 0 10px; font-weight: 600; flex: none;
+}
+.filters { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
+.filters::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; border: 0; background: var(--chip); border-radius: 999px; padding: 5px 12px;
+  font-size: 14px; white-space: nowrap;
+}
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.subfilter { display: flex; align-items: center; gap: 8px; padding-top: 6px; font-size: 14px; color: var(--muted); }
+.subfilter select { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 8px; max-width: 70%; }
+
+main { padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 84px); max-width: 760px; margin: 0 auto; }
+.status { padding: 10px 16px; font-size: 13px; color: var(--muted); }
+
+/* Results */
+.results { list-style: none; margin: 0; padding: 0; }
+.results li { border-bottom: 1px solid var(--line); }
+.results button.item {
+  width: 100%; text-align: left; border: 0; background: transparent; padding: 14px 16px;
+  display: block;
+}
+.results button.item:active { background: var(--surface); }
+.where { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.where .fz { color: var(--accent); }
+.term { font-size: 22px; font-weight: 700; line-height: 1.35; margin-top: 2px; word-break: break-word; }
+.trans {
+  font-size: 18px; line-height: 1.45; margin-top: 2px; padding-left: 10px;
+  border-left: 3px solid var(--accent); word-break: break-word;
+}
+.note {
+  font-size: 14px; color: var(--muted); margin-top: 6px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
+.more { display: block; margin: 16px auto; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 18px; }
+.empty { padding: 28px 18px; color: var(--muted); }
+.empty h2 { font-size: 18px; color: var(--ink); margin: 0 0 6px; }
+.empty p { margin: 6px 0; }
+.btn {
+  border: 0; border-radius: 10px; padding: 10px 16px; background: var(--ink); color: var(--bg);
+  font-weight: 600;
+}
+.btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+.btn.accent { background: var(--accent); color: #1A1206; }
+.btn.danger { background: transparent; color: var(--danger); border: 1.5px solid var(--line); }
+
+/* Pages */
+section.page { padding: 8px 16px 0; }
+section.page h2 { font-size: 20px; margin: 14px 0 8px; }
+section.page h3 { font-size: 16px; margin: 22px 0 6px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 10px 0; }
+.small { font-size: 13px; color: var(--muted); }
+.rowbtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+table.map { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.map th, table.map td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tablewrap { overflow-x: auto; }
+.inboxlist { list-style: none; margin: 0; padding: 0; }
+.inboxlist li { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.inboxlist .txt { flex: 1; min-width: 0; }
+.inboxlist .w { font-size: 18px; font-weight: 600; word-break: break-word; }
+.done { font-size: 12px; color: var(--accent); }
+.progress { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin-top: 10px; }
+.progress > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+
+/* Tabs */
+nav.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--surface);
+  border-top: 1px solid var(--line); display: flex;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+nav.tabs button {
+  flex: 1; border: 0; background: transparent; padding: 8px 0 10px; font-size: 12px; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative;
+}
+nav.tabs button svg { width: 24px; height: 24px; }
+nav.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; }
+nav.tabs .badge {
+  position: absolute; top: 4px; left: calc(50% + 8px); background: var(--accent); color: #1A1206;
+  font-size: 11px; border-radius: 999px; padding: 0 6px; font-weight: 700;
+}
+.fab {
+  position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 74px); z-index: 6;
+  width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); color: #1A1206;
+  display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+}
+.fab svg { width: 26px; height: 26px; }
+
+/* Dialogs */
+dialog {
+  border: 0; padding: 0; background: var(--surface); color: var(--ink);
+  width: 100%; max-width: 760px; margin: auto auto 0; border-radius: 16px 16px 0 0;
+  max-height: 92vh; max-height: 92dvh;
+}
+dialog::backdrop { background: rgba(5,10,16,.55); }
+.dlg { padding: 16px 18px calc(env(safe-area-inset-bottom, 0px) + 18px); overflow-y: auto; max-height: inherit; }
+.dlghead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dlg .term { font-size: 26px; }
+.dlg .trans { font-size: 21px; }
+.fullnote { white-space: pre-wrap; margin-top: 14px; font-size: 16px; line-height: 1.7; word-break: break-word; }
+.imgs { display: grid; gap: 10px; margin-top: 14px; }
+.imgs img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+.copyrow { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.field { display: block; margin-top: 12px; }
+.field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.field input, .field textarea {
+  width: 100%; border: 1.5px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 12px; font-size: 18px;
+}
+.field textarea { font-size: 16px; min-height: 70px; resize: vertical; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 140px);
+  background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 10px; font-size: 14px; z-index: 50;
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+}
+.toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="top" id="topbar">
+  <div class="searchrow">
+    <label class="searchbox">
+      <input id="q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="韓国語・日本語・説明から検索" aria-label="検索">
+      <button class="iconbtn hidden" id="clearq" aria-label="入力を消す">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </label>
+    <button class="lang hidden" id="langbtn" aria-label="音声入力の言語">한</button>
+    <button class="mic hidden" id="micbtn" aria-label="音声で検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+  </div>
+  <div class="filters" id="sheetchips" role="group" aria-label="シートで絞り込み"></div>
+  <div class="subfilter hidden" id="catrow">
+    <span>分野</span>
+    <select id="catsel" aria-label="分野で絞り込み"></select>
+  </div>
+</header>
+
+<main>
+  <!-- 検索 -->
+  <div id="view-search">
+    <div class="status" id="status"></div>
+    <ul class="results" id="results"></ul>
+    <div id="searchempty"></div>
+  </div>
+
+  <!-- メモ -->
+  <section class="page hidden" id="view-inbox">
+    <h2>メモ</h2>
+    <p class="small">現場で気になった単語を一時的に置いておく場所です。あとでExcelの単語帳に追加し、Excelを取り込み直すと「反映済み」になります。</p>
+    <div class="rowbtns">
+      <button class="btn accent" id="inboxadd">メモを追加</button>
+      <button class="btn ghost" id="inboxcopy">表形式でコピー</button>
+      <button class="btn ghost" id="inboxcsv">CSVで書き出す</button>
+      <button class="btn danger hidden" id="inboxcleardone">反映済みを削除</button>
+    </div>
+    <ul class="inboxlist" id="inboxlist"></ul>
+  </section>
+
+  <!-- データ -->
+  <section class="page hidden" id="view-data">
+    <h2>データ</h2>
+    <div class="panel">
+      <strong>Excelから取り込む</strong>
+      <p class="small">単語帳のExcelファイル（.xlsx）を選んでください。すべてのシートと貼り付けた画像を読み込み、この端末の中だけに保存します。取り込み直すと、前回の内容は新しいファイルの内容に置き換わります。</p>
+      <div class="rowbtns">
+        <label class="btn accent" for="file" style="display:inline-block">ファイルを選ぶ</label>
+        <input id="file" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
+      </div>
+      <div id="importprog" class="hidden">
+        <p class="small" id="importmsg"></p>
+        <div class="progress"><div id="importbar"></div></div>
+      </div>
+      <div id="importresult"></div>
+    </div>
+
+    <div class="panel" id="lastimport"></div>
+
+    <h3>表示</h3>
+    <div class="panel">
+      <div class="rowbtns" role="group" aria-label="テーマ" id="themebtns">
+        <button class="chip" data-theme-set="auto">端末に合わせる</button>
+        <button class="chip" data-theme-set="light">ライト</button>
+        <button class="chip" data-theme-set="dark">ダーク</button>
+      </div>
+    </div>
+
+    <h3>保存領域</h3>
+    <div class="panel">
+      <p class="small" id="storageinfo">確認中…</p>
+      <div class="rowbtns"><button class="btn danger" id="wipe">単語帳のデータをすべて削除</button></div>
+    </div>
+  </section>
+</main>
+
+<button class="fab" id="fab" aria-label="メモを追加">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-view="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>検索
+  </button>
+  <button role="tab" aria-selected="false" data-view="inbox">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h14v16l-7-4-7 4z"/></svg>メモ<span class="badge hidden" id="inboxbadge"></span>
+  </button>
+  <button role="tab" aria-selected="false" data-view="data">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/></svg>データ
+  </button>
+</nav>
+
+<dialog id="detail"><div class="dlg" id="detailbody"></div></dialog>
+
+<dialog id="memo">
+  <form class="dlg" method="dialog" id="memoform">
+    <div class="dlghead"><strong>メモを追加</strong>
+      <button type="button" class="iconbtn" id="memoclose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <label class="field"><span>単語・表現</span><input id="memotext" autocomplete="off" required></label>
+    <label class="field"><span>ひとことメモ（任意）：訳の候補、案件名など</span><textarea id="memonote"></textarea></label>
+    <div class="rowbtns"><button class="btn accent" value="save" id="memosave">保存</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="jszip.min.js"></script>
+<script>
+'use strict';
+/* ========== 小道具 ========== */
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800); }
+
+/* ========== 端末内データベース (IndexedDB) ========== */
+const DB_NAME = 'tangocho-kj', DB_VER = 1;
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('entries')) d.createObjectStore('entries', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('images')) d.createObjectStore('images', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('inbox')) d.createObjectStore('inbox', { keyPath: 'id', autoIncrement: true });
+      if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function reqP(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+function done(t) { return new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('abort')); }); }
+const getAll = store => reqP(db.transaction(store).objectStore(store).getAll());
+const getOne = (store, key) => reqP(db.transaction(store).objectStore(store).get(key));
+async function putMeta(key, val) { const t = db.transaction('meta', 'readwrite'); t.objectStore('meta').put(val, key); await done(t); }
+
+/* ========== 検索用の正規化 ========== */
+const PUNCT = /[\s・･\-‐－–—_.,，、。｡()（）「」『』\[\]【】〔〕\/／:：;；!！?？'"’‘“”〜~…★☆※*＊]/g;
+function norm(s) {
+  if (!s) return '';
+  s = String(s).normalize('NFKC').toLowerCase();
+  s = s.replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)); // カタカナ→ひらがな
+  return s.replace(PUNCT, '');
+}
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+function chosung(s) {
+  let o = '';
+  for (const ch of String(s || '')) {
+    const c = ch.charCodeAt(0);
+    if (c >= 0xAC00 && c <= 0xD7A3) o += CHO[Math.floor((c - 0xAC00) / 588)];
+  }
+  return o;
+}
+const isCho = s => /^[\u3131-\u314e]+$/.test(s);
+function bigrams(s) { const out = new Set(); if (s.length === 1) out.add(s); for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2)); return out; }
+function dice(a, b) { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return 2 * n / (a.size + b.size); }
+
+/* ========== アプリの状態 ========== */
+const S = { entries: [], sheets: [], sheet: null, cat: '', limit: 60, inbox: [], view: 'search', last: null };
+function indexEntry(e) {
+  e._t = norm(e.term); e._r = norm(e.trans); e._n = norm(e.note); e._c = norm(e.cat);
+  e._ct = chosung(e.term); e._cr = chosung(e.trans);
+  return e;
+}
+async function loadAll() {
+  const entries = await getAll('entries');
+  entries.sort((a, b) => a.si - b.si || a.row - b.row);
+  S.entries = entries.map(indexEntry);
+  const sheets = new Map();
+  for (const e of S.entries) {
+    if (!sheets.has(e.sheet)) sheets.set(e.sheet, { name: e.sheet, si: e.si, count: 0, cats: new Map() });
+    const sh = sheets.get(e.sheet); sh.count++;
+    if (e.cat) sh.cats.set(e.cat, (sh.cats.get(e.cat) || 0) + 1);
+  }
+  S.sheets = [...sheets.values()].sort((a, b) => a.si - b.si);
+  if (S.sheet && !sheets.has(S.sheet)) { S.sheet = null; S.cat = ''; }
+  S.last = await getOne('meta', 'lastImport');
+  await loadInbox();
+}
+async function loadInbox() {
+  S.inbox = (await getAll('inbox')).sort((a, b) => b.ts - a.ts);
+  const known = new Set(); for (const e of S.entries) { if (e._t) known.add(e._t); if (e._r) known.add(e._r); }
+  for (const m of S.inbox) m.reflected = known.has(norm(m.text));
+  const open = S.inbox.filter(m => !m.reflected).length;
+  const b = $('#inboxbadge'); b.textContent = open; b.classList.toggle('hidden', !open);
+}
+
+/* ========== 検索 ========== */
+function pool() {
+  return S.entries.filter(e => (!S.sheet || e.sheet === S.sheet) && (!S.cat || e.cat === S.cat));
+}
+function scoreToken(e, t) {
+  if (t.cho) {
+    if (e._ct.startsWith(t.v)) return 70;
+    if (e._ct.includes(t.v)) return 50;
+    if (e._cr.includes(t.v)) return 45;
+    return 0;
+  }
+  const v = t.v; let best = 0;
+  for (const f of [e._t, e._r]) {
+    if (!f) continue;
+    if (f === v) best = Math.max(best, 100);
+    else if (f.startsWith(v)) best = Math.max(best, 80);
+    else if (f.includes(v)) best = Math.max(best, 60);
+  }
+  if (!best && e._n.includes(v)) best = 25;
+  if (!best && e._c.includes(v)) best = 10;
+  return best;
+}
+function runSearch(raw) {
+  const tokens = raw.trim().split(/\s+/).filter(Boolean)
+    .map(x => isCho(x) ? { cho: true, v: x, raw: x } : { cho: false, v: norm(x), raw: x })
+    .filter(t => t.v);
+  const list = pool();
+  if (!tokens.length) return { tokens, hits: list.map(e => ({ e })) };
+  const hits = [];
+  for (const e of list) {
+    let total = 0, ok = true;
+    for (const t of tokens) { const s = scoreToken(e, t); if (!s) { ok = false; break; } total += s; }
+    if (ok) hits.push({ e, s: total });
+  }
+  hits.sort((a, b) => b.s - a.s || (a.e.term || '').length - (b.e.term || '').length);
+  // 見つからないときは「近い表記」も探す（表記ゆれ・うろ覚え向け）
+  if (hits.length < 5 && tokens.length === 1 && !tokens[0].cho && tokens[0].v.length >= 2) {
+    const qb = bigrams(tokens[0].v), seen = new Set(hits.map(h => h.e.id)), fz = [];
+    for (const e of list) {
+      if (seen.has(e.id)) continue;
+      e._bt = e._bt || bigrams(e._t); e._br = e._br || bigrams(e._r);
+      const d = Math.max(dice(qb, e._bt), dice(qb, e._br));
+      if (d >= 0.4) fz.push({ e, s: d, fuzzy: true });
+    }
+    fz.sort((a, b) => b.s - a.s);
+    hits.push(...fz.slice(0, 30));
+  }
+  return { tokens, hits };
+}
+function highlight(node, text, tokens) {
+  text = text || '';
+  const low = text.toLowerCase();
+  let best = null;
+  for (const t of tokens) {
+    if (t.cho) continue;
+    const r = t.raw.toLowerCase(); const i = low.indexOf(r);
+    if (i >= 0 && r && (!best || i < best.i)) best = { i, n: r.length };
+  }
+  if (!best) { node.textContent = text; return node; }
+  node.append(text.slice(0, best.i), el('mark', null, text.slice(best.i, best.i + best.n)), text.slice(best.i + best.n));
+  return node;
+}
+
+/* ========== 描画 ========== */
+let lastResult = { tokens: [], hits: [] };
+function renderChips() {
+  const box = $('#sheetchips'); box.textContent = '';
+  if (!S.sheets.length) { box.classList.add('hidden'); $('#catrow').classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const mk = (label, val) => {
+    const b = el('button', 'chip', label); b.setAttribute('aria-pressed', String(S.sheet === val));
+    b.onclick = () => { S.sheet = val; S.cat = ''; S.limit = 60; renderChips(); doSearch(); };
+    box.append(b);
+  };
+  mk('すべて', null);
+  for (const sh of S.sheets) mk(`${sh.name} ${sh.count}`, sh.name);
+  const sh = S.sheets.find(s => s.name === S.sheet);
+  const row = $('#catrow'), sel = $('#catsel');
+  if (sh && sh.cats.size > 1) {
+    row.classList.remove('hidden'); sel.textContent = '';
+    const o0 = el('option', null, 'すべて'); o0.value = ''; sel.append(o0);
+    for (const [c, n] of [...sh.cats].sort((a, b) => b[1] - a[1])) { const o = el('option', null, `${c}（${n}）`); o.value = c; sel.append(o); }
+    sel.value = S.cat;
+  } else row.classList.add('hidden');
+}
+function renderResults() {
+  const ul = $('#results'), q = $('#q').value, st = $('#status'), em = $('#searchempty');
+  ul.textContent = ''; em.textContent = '';
+  if (!S.entries.length) {
+    st.textContent = '';
+    const d = el('div', 'empty');
+    d.append(el('h2', null, 'まずは単語帳を取り込みましょう'),
+      el('p', null, '「データ」タブからExcelファイルを選ぶと、すべてのシートと画像がこの端末に保存され、通信なしで検索できるようになります。'));
+    const b = el('button', 'btn accent', 'Excelを取り込む'); b.onclick = () => showView('data');
+    d.append(b); em.append(d); return;
+  }
+  const { tokens, hits } = lastResult;
+  if (!tokens.length && !S.sheet) {
+    st.textContent = '';
+    const d = el('div', 'empty');
+    d.append(el('h2', null, `${S.entries.length.toLocaleString()}語を収録`),
+      el('p', null, '韓国語・日本語・英語の略語・説明文のどれからでも探せます。部分一致、カタカナとひらがなの違い、全角と半角の違いは気にせず入力できます。'),
+      el('p', null, '韓国語は「ㄱㄱㄱ」のように初声だけでも探せます（例：공기계）。'),
+      el('p', null, '音声で探すときは、キーボードのマイクボタンを使うと韓国語・日本語どちらも入力できます。'));
+    em.append(d); return;
+  }
+  const exact = hits.filter(h => !h.fuzzy).length;
+  st.textContent = tokens.length
+    ? (exact ? `${exact.toLocaleString()}件` : '一致する単語はありません') + (hits.length > exact ? `（近い表記 ${hits.length - exact}件）` : '')
+    : `${hits.length.toLocaleString()}語`;
+  const frag = document.createDocumentFragment();
+  for (const h of hits.slice(0, S.limit)) {
+    const e = h.e, li = el('li'), b = el('button', 'item');
+    const w = el('div', 'where');
+    w.append(el('span', null, e.cat ? `${e.sheet} ／ ${e.cat}` : e.sheet));
+    if (e.images && e.images.length) w.append(el('span', null, `画像${e.images.length}`));
+    if (h.fuzzy) w.append(el('span', 'fz', '近い表記'));
+    b.append(w);
+    if (e.term) b.append(highlight(el('div', 'term'), e.term, tokens));
+    if (e.trans) b.append(highlight(el('div', 'trans'), e.trans, tokens));
+    if (e.note) b.append(highlight(el('div', 'note'), e.note, tokens));
+    b.onclick = () => openDetail(e);
+    li.append(b); frag.append(li);
+  }
+  ul.append(frag);
+  if (hits.length > S.limit) {
+    const m = el('button', 'more', `さらに表示（残り${(hits.length - S.limit).toLocaleString()}件）`);
+    m.onclick = () => { S.limit += 100; renderResults(); };
+    em.append(m);
+  }
+  if (tokens.length && !exact) {
+    const d = el('div', 'empty');
+    d.append(el('p', null, `「${q.trim()}」は単語帳にありません。あとで調べるためにメモに残せます。`));
+    const b = el('button', 'btn accent', 'メモに残す');
+    b.onclick = () => openMemo(q.trim());
+    d.append(b); em.append(d);
+  }
+}
+let searchTimer;
+function doSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    lastResult = runSearch($('#q').value);
+    renderResults();
+  }, 60);
+}
+
+/* ========== 詳細 ========== */
+let detailUrls = [];
+async function openDetail(e) {
+  const body = $('#detailbody'); body.textContent = '';
+  const head = el('div', 'dlghead');
+  head.append(el('span', 'small', e.cat ? `${e.sheet} ／ ${e.cat}（${e.row}行目）` : `${e.sheet}（${e.row}行目）`));
+  const x = el('button', 'iconbtn'); x.setAttribute('aria-label', '閉じる');
+  x.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  x.onclick = () => $('#detail').close();
+  head.append(x); body.append(head);
+  if (e.term) body.append(el('div', 'term', e.term));
+  if (e.trans) body.append(el('div', 'trans', e.trans));
+  const cr = el('div', 'copyrow');
+  const cp = (label, text) => { if (!text) return; const b = el('button', 'btn ghost', label); b.onclick = () => copyText(text); cr.append(b); };
+  cp('原語をコピー', e.term); cp('訳をコピー', e.trans);
+  body.append(cr);
+  if (e.note) body.append(el('div', 'fullnote', e.note));
+  if (e.images && e.images.length) {
+    const box = el('div', 'imgs'); body.append(box);
+    for (const id of e.images) {
+      const rec = await getOne('images', id);
+      if (!rec) continue;
+      const url = URL.createObjectURL(new Blob([rec.data], { type: rec.type }));
+      detailUrls.push(url);
+      const img = el('img'); img.src = url; img.alt = `${e.term || e.trans} の画像`; img.loading = 'lazy';
+      box.append(img);
+    }
+  }
+  $('#detail').showModal();
+}
+$('#detail').addEventListener('close', () => { detailUrls.forEach(u => URL.revokeObjectURL(u)); detailUrls = []; });
+$('#detail').addEventListener('click', ev => { if (ev.target.id === 'detail') $('#detail').close(); });
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast('コピーしました'); }
+  catch { const ta = el('textarea'); ta.value = t; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('コピーしました'); }
+}
+
+/* ========== メモ（受信箱） ========== */
+function openMemo(text) {
+  $('#memotext').value = text || ''; $('#memonote').value = '';
+  $('#memo').showModal(); setTimeout(() => $('#memotext').focus(), 50);
+}
+$('#memoform').addEventListener('submit', async ev => {
+  if (ev.submitter && ev.submitter.value !== 'save') return;
+  const text = $('#memotext').value.trim(); if (!text) { ev.preventDefault(); return; }
+  const t = db.transaction('inbox', 'readwrite');
+  t.objectStore('inbox').add({ text, note: $('#memonote').value.trim(), ts: Date.now(), sheet: S.sheet || '' });
+  await done(t); await loadInbox(); renderInbox(); toast('メモに保存しました');
+});
+function fmtDate(ts) { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+function renderInbox() {
+  const ul = $('#inboxlist'); ul.textContent = '';
+  $('#inboxcleardone').classList.toggle('hidden', !S.inbox.some(m => m.reflected));
+  if (!S.inbox.length) { const li = el('li'); li.append(el('div', 'small', 'まだメモはありません。右下の＋ボタンからいつでも追加できます。')); ul.append(li); return; }
+  for (const m of S.inbox) {
+    const li = el('li'), txt = el('div', 'txt');
+    txt.append(el('div', 'w', m.text));
+    if (m.note) txt.append(el('div', 'small', m.note));
+    const meta = el('div', 'small', fmtDate(m.ts) + (m.sheet ? `　${m.sheet}を検索中` : ''));
+    txt.append(meta);
+    if (m.reflected) txt.append(el('div', 'done', '単語帳に反映済み'));
+    const del = el('button', 'iconbtn'); del.setAttribute('aria-label', `${m.text} を削除`);
+    del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg>';
+    del.onclick = async () => { const t = db.transaction('inbox', 'readwrite'); t.objectStore('inbox').delete(m.id); await done(t); await loadInbox(); renderInbox(); };
+    li.append(txt, del); ul.append(li);
+  }
+}
+function inboxRows() { return S.inbox.filter(m => !m.reflected).map(m => [m.text, m.note || '', new Date(m.ts).toLocaleString('ja-JP')]); }
+$('#inboxadd').onclick = () => openMemo('');
+$('#memoclose').onclick = () => $('#memo').close();
+$('#fab').onclick = () => openMemo($('#q').value.trim() && S.view === 'search' && !lastResult.hits.some(h => !h.fuzzy) ? $('#q').value.trim() : '');
+$('#inboxcopy').onclick = () => {
+  const rows = inboxRows(); if (!rows.length) { toast('未反映のメモはありません'); return; }
+  copyText(rows.map(r => r.map(c => c.replace(/[\t\n]/g, ' ')).join('\t')).join('\n'));
+};
+$('#inboxcsv').onclick = async () => {
+  const rows = inboxRows(); if (!rows.length) { toast('未反映のメモはありません'); return; }
+  const q = c => '"' + String(c).replace(/"/g, '""') + '"';
+  const csv = '\uFEFF' + [['単語・表現', 'メモ', '日時'], ...rows].map(r => r.map(q).join(',')).join('\r\n');
+  const name = `単語メモ_${new Date().toISOString().slice(0, 10)}.csv`;
+  const file = new File([csv], name, { type: 'text/csv' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = el('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+};
+$('#inboxcleardone').onclick = async () => {
+  const t = db.transaction('inbox', 'readwrite'); const st = t.objectStore('inbox');
+  for (const m of S.inbox) if (m.reflected) st.delete(m.id);
+  await done(t); await loadInbox(); renderInbox(); toast('反映済みのメモを削除しました');
+};
+
+/* ========== Excel 取り込み ========== */
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml' };
+const NS = (node, name) => Array.from(node.getElementsByTagNameNS('*', name));
+const child = (node, name) => node && Array.from(node.children).find(c => c.localName === name);
+function resolvePath(base, target) {
+  if (target.startsWith('/')) return target.slice(1);
+  const parts = base.split('/'); parts.pop();
+  for (const seg of target.split('/')) { if (seg === '..') parts.pop(); else if (seg !== '.' && seg) parts.push(seg); }
+  return parts.join('/');
+}
+function colIndex(ref) { const m = /^([A-Z]+)/.exec(ref); let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; }
+function textOf(node) { // ふりがな(rPh)は除いて文字だけを集める
+  let s = '';
+  for (const t of NS(node, 't')) { let p = t.parentNode, ph = false; while (p && p !== node) { if (p.localName === 'rPh') { ph = true; break; } p = p.parentNode; } if (!ph) s += t.textContent; }
+  return s;
+}
+const HEAD = {
+  cat: /^(分野|カテゴリー?|区分|分類|ジャンル|分野名|분야|분류|category)$/i,
+  note: /(説明|備考|メモ|解説|補足|例文|설명|비고|참고|note|memo)/i,
+  trans: /(日本語|일본어|訳|번역|意味|뜻|japanese|translation)/i,
+  term: /(韓国語|한국어|原語|원어|原文|単語|用語|표현|단어|ハングル|korean|term|word)/i
+};
+function detectMapping(rows) {
+  const used = new Map();
+  for (const r of rows) r.cells.forEach((v, c) => { if (v) used.set(c, (used.get(c) || 0) + 1); });
+  const cols = [...used.keys()].sort((a, b) => a - b);
+  const first = rows[0];
+  if (first) {
+    const m = { header: true, labels: {} }; let hits = 0;
+    first.cells.forEach((v, c) => {
+      if (!v || v.length > 14) return;
+      for (const k of ['cat', 'note', 'trans', 'term']) {
+        if (m[k] === undefined && HEAD[k].test(v)) { m[k] = c; m.labels[c] = v; hits++; break; }
+      }
+    });
+    if (hits >= 2) {
+      first.cells.forEach((v, c) => { if (v && m.labels[c] === undefined) m.labels[c] = v; });
+      m.extra = cols.filter(c => ![m.cat, m.term, m.trans, m.note].includes(c));
+      if (m.term === undefined && m.trans !== undefined) { // 原語列が見つからないときは訳以外の最初の列
+        const c = cols.find(c => ![m.cat, m.trans, m.note].includes(c)); if (c !== undefined) { m.term = c; m.extra = m.extra.filter(x => x !== c); }
+      }
+      return m;
+    }
+  }
+  const m = { header: false, labels: {} }; let i = 0;
+  const c0 = cols[0];
+  if (cols.length >= 3) {
+    const vals = rows.map(r => r.cells[c0] || '').filter(Boolean);
+    const distinct = new Set(vals).size, avg = vals.reduce((a, v) => a + v.length, 0) / (vals.length || 1);
+    if (vals.length >= 4 && vals.length >= rows.length * 0.5 && distinct <= Math.max(3, vals.length * 0.25) && avg <= 10) { m.cat = c0; i = 1; }
+  }
+  m.term = cols[i]; m.trans = cols[i + 1]; m.note = cols[i + 2]; m.extra = cols.slice(i + 3);
+  return m;
+}
+function colName(c) { let s = ''; c++; while (c > 0) { const r = (c - 1) % 26; s = String.fromCharCode(65 + r) + s; c = Math.floor((c - 1) / 26); } return s; }
+
+async function parseWorkbook(file, progress) {
+  const zip = await JSZip.loadAsync(file);
+  const xml = async p => { const f = zip.file(p); return f ? new DOMParser().parseFromString(await f.async('string'), 'application/xml') : null; };
+  const rels = async part => {
+    const i = part.lastIndexOf('/'); const doc = await xml(part.slice(0, i) + '/_rels/' + part.slice(i + 1) + '.rels'); const map = {};
+    if (doc) for (const r of NS(doc, 'Relationship')) if (r.getAttribute('TargetMode') !== 'External') map[r.getAttribute('Id')] = { target: resolvePath(part, r.getAttribute('Target')), type: r.getAttribute('Type') || '' };
+    return map;
+  };
+  const wb = await xml('xl/workbook.xml'); if (!wb) throw new Error('Excelファイル（.xlsx）として読み込めませんでした。');
+  const wbRels = await rels('xl/workbook.xml');
+  const ssDoc = await xml('xl/sharedStrings.xml');
+  const shared = ssDoc ? NS(ssDoc, 'si').map(textOf) : [];
+  // セル内に配置した画像（新しいExcelの「セルに配置」）
+  const cellImages = [];
+  try {
+    const rv = await xml('xl/richData/rdrichvalue.xml'), rvr = await xml('xl/richData/richValueRel.xml');
+    if (rv && rvr) {
+      const rr = await rels('xl/richData/richValueRel.xml');
+      const relTargets = NS(rvr, 'rel').map(r => { const id = r.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || r.getAttribute('r:id'); return rr[id] && rr[id].target; });
+      NS(rv, 'rv').forEach(r => { const v = NS(r, 'v')[0]; cellImages.push(v ? relTargets[parseInt(v.textContent, 10)] : null); });
+    }
+  } catch (e) { /* 画像なしとして続行 */ }
+
+  const sheetsEl = NS(wb, 'sheet');
+  const out = { sheets: [], media: new Map(), skippedImages: 0 };
+  for (let si = 0; si < sheetsEl.length; si++) {
+    const sEl = sheetsEl[si];
+    const name = sEl.getAttribute('name'), rid = sEl.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || sEl.getAttribute('r:id');
+    if (sEl.getAttribute('state') === 'veryHidden') continue;
+    const rel = wbRels[rid]; if (!rel || !/worksheet$/.test(rel.type)) continue;
+    progress(`シート「${name}」を読んでいます（${si + 1}/${sheetsEl.length}）`, si / sheetsEl.length);
+    const doc = await xml(rel.target); if (!doc) continue;
+    const rows = []; const imgAt = []; // [row, mediaPath]
+    for (const r of NS(doc, 'row')) {
+      const rn = parseInt(r.getAttribute('r'), 10); const cells = [];
+      let has = false;
+      for (const c of Array.from(r.children).filter(n => n.localName === 'c')) {
+        const ci = colIndex(c.getAttribute('r') || 'A'), t = c.getAttribute('t'), vEl = child(c, 'v');
+        let v = '';
+        if (t === 's') v = vEl ? (shared[parseInt(vEl.textContent, 10)] || '') : '';
+        else if (t === 'inlineStr') { const is = child(c, 'is'); v = is ? textOf(is) : ''; }
+        else if (t === 'b') v = vEl ? (vEl.textContent === '1' ? 'TRUE' : 'FALSE') : '';
+        else if (t === 'e') v = '';
+        else v = vEl ? vEl.textContent : '';
+        const vm = c.getAttribute('vm');
+        if (vm && cellImages[parseInt(vm, 10) - 1]) { imgAt.push([rn, cellImages[parseInt(vm, 10) - 1]]); if (t === 'e') v = ''; }
+        v = v.replace(/\r\n?/g, '\n').trim();
+        if (v) { cells[ci] = v; has = true; }
+      }
+      if (has) rows.push({ r: rn, cells });
+    }
+    // 貼り付けた（浮いている）画像
+    const sRels = await rels(rel.target);
+    for (const d of Object.values(sRels)) {
+      if (!/\/drawing$/.test(d.type)) continue;
+      const dd = await xml(d.target); if (!dd) continue;
+      const dRels = await rels(d.target);
+      for (const anchor of [...NS(dd, 'twoCellAnchor'), ...NS(dd, 'oneCellAnchor')]) {
+        const from = child(anchor, 'from'); if (!from) continue;
+        const row = parseInt(child(from, 'row').textContent, 10) + 1;
+        for (const blip of NS(anchor, 'blip')) {
+          const id = blip.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || blip.getAttribute('r:embed');
+          if (id && dRels[id]) imgAt.push([row, dRels[id].target]);
+        }
+      }
+    }
+    const mapping = detectMapping(rows);
+    const body = mapping.header ? rows.slice(1) : rows;
+    const entries = [];
+    for (const r of body) {
+      const g = c => (c === undefined ? '' : (r.cells[c] || ''));
+      const extras = (mapping.extra || []).map(c => { const v = g(c); return v ? (mapping.header && mapping.labels[c] ? `${mapping.labels[c]}：${v}` : v) : ''; }).filter(Boolean);
+      const e = { si, sheet: name, row: r.r, cat: g(mapping.cat), term: g(mapping.term), trans: g(mapping.trans), note: [g(mapping.note), ...extras].filter(Boolean).join('\n'), images: [] };
+      if (!e.term && !e.trans && !e.note) continue;
+      entries.push(e);
+    }
+    // 画像を一番近い行の単語に結びつける（同じ行 → 上の行 → 下の行）
+    let unplaced = 0;
+    imgAt.sort((a, b) => a[0] - b[0]);
+    for (const [row, path] of imgAt) {
+      const ext = (path.split('.').pop() || '').toLowerCase();
+      if (!MIME[ext]) { out.skippedImages++; continue; }
+      let target = null;
+      for (const e of entries) { if (e.row <= row) target = e; else break; }
+      if (!target || row - target.row > 15) target = entries.find(e => e.row >= row) || target;
+      if (!target) { unplaced++; continue; }
+      if (!out.media.has(path)) out.media.set(path, { type: MIME[ext] });
+      target.images.push(path);
+    }
+    out.sheets.push({ name, si, mapping, entries, images: imgAt.length - unplaced, unplaced });
+  }
+  // 画像の中身を読む
+  let k = 0;
+  for (const [path, m] of out.media) {
+    const f = zip.file(path);
+    m.data = f ? await f.async('arraybuffer') : null;
+    if (++k % 10 === 0) progress(`画像を読んでいます（${k}/${out.media.size}）`, 0.9);
+  }
+  return out;
+}
+
+async function importExcel(file) {
+  const prog = $('#importprog'), msg = $('#importmsg'), bar = $('#importbar'), res = $('#importresult');
+  prog.classList.remove('hidden'); res.textContent = '';
+  const progress = (m, f) => { msg.textContent = m; bar.style.width = Math.round((f || 0) * 100) + '%'; };
+  try {
+    progress('ファイルを開いています', 0.02);
+    const wb = await parseWorkbook(file, progress);
+    progress('端末に保存しています', 0.95);
+    const imgId = new Map(); let n = 0;
+    for (const [path, m] of wb.media) if (m.data) imgId.set(path, 'img' + (++n));
+    const entries = [];
+    for (const sh of wb.sheets) for (const e of sh.entries) {
+      e.id = `${sh.si}:${e.row}`;
+      e.images = e.images.map(p => imgId.get(p)).filter(Boolean);
+      entries.push(e);
+    }
+    // 前回との違い
+    const key = e => `${e.sheet}\u0001${e.term}\u0001${e.trans}`;
+    const sig = e => `${e.cat}\u0001${e.note}\u0001${e.images.length}`;
+    const old = new Map(S.entries.map(e => [key(e), sig(e)]));
+    let added = 0, changed = 0; const seen = new Set();
+    for (const e of entries) { const k = key(e); seen.add(k); if (!old.has(k)) added++; else if (old.get(k) !== sig(e)) changed++; }
+    const removed = [...old.keys()].filter(k => !seen.has(k)).length;
+    const hadData = S.entries.length > 0;
+
+    const t = db.transaction(['entries', 'images', 'meta'], 'readwrite');
+    t.objectStore('entries').clear(); t.objectStore('images').clear();
+    for (const e of entries) t.objectStore('entries').put(e);
+    for (const [path, m] of wb.media) if (m.data) t.objectStore('images').put({ id: imgId.get(path), type: m.type, data: m.data });
+    const summary = {
+      file: file.name, at: Date.now(), total: entries.length, images: imgId.size, skippedImages: wb.skippedImages,
+      sheets: wb.sheets.map(s => ({ name: s.name, count: s.entries.length, images: s.images, unplaced: s.unplaced, header: s.mapping.header,
+        cols: { cat: s.mapping.cat, term: s.mapping.term, trans: s.mapping.trans, note: s.mapping.note, extra: s.mapping.extra || [] } }))
+    };
+    t.objectStore('meta').put(summary, 'lastImport');
+    await done(t);
+    if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch {} }
+    await loadAll(); renderChips(); doSearch(); renderLastImport(); renderInbox(); storageInfo();
+    progress('完了しました', 1);
+    const p = el('p', null, hadData
+      ? `取り込みました：${entries.length.toLocaleString()}語。前回から 新規 ${added}件、変更 ${changed}件、削除 ${removed}件。`
+      : `取り込みました：${entries.length.toLocaleString()}語、画像${imgId.size}枚。`);
+    res.append(p);
+    if (wb.skippedImages) res.append(el('p', 'small', `表示できない形式の画像が${wb.skippedImages}枚あったため読み込みませんでした（Excelの図形やEMF形式など）。PNGかJPEGで貼り直すと取り込めます。`));
+    toast('取り込みが完了しました');
+  } catch (err) {
+    console.error(err);
+    progress('', 0); prog.classList.add('hidden');
+    res.append(el('p', null, `取り込めませんでした：${err.message || err}。.xlsx形式で保存されたファイルか確認してください（古い .xls 形式の場合は、Excelで「名前を付けて保存」から .xlsx を選んで保存し直してください）。`));
+  }
+}
+$('#file').addEventListener('change', ev => { const f = ev.target.files[0]; if (f) importExcel(f); ev.target.value = ''; });
+
+function renderLastImport() {
+  const box = $('#lastimport'); box.textContent = '';
+  const L = S.last;
+  if (!L) { box.append(el('strong', null, '前回の取り込み'), el('p', 'small', 'まだ取り込んでいません。')); return; }
+  box.append(el('strong', null, '前回の取り込み'),
+    el('p', 'small', `${L.file}　${new Date(L.at).toLocaleString('ja-JP')}　${L.total.toLocaleString()}語・画像${L.images}枚`));
+  box.append(el('p', 'small', 'シートごとに、どの列を何として読んだかの一覧です。違っていたら教えてください。'));
+  const wrap = el('div', 'tablewrap'), tb = el('table', 'map');
+  const hr = el('tr'); ['シート', '語数', '画像', '分野', '原語', '訳', '説明'].forEach(h => hr.append(el('th', null, h)));
+  tb.append(hr);
+  const cn = c => (c === undefined || c === null ? '—' : colName(c) + '列');
+  for (const s of L.sheets) {
+    const tr = el('tr');
+    [s.name, s.count, s.images + (s.unplaced ? `（未配置${s.unplaced}）` : ''), cn(s.cols.cat), cn(s.cols.term), cn(s.cols.trans),
+     [cn(s.cols.note), ...s.cols.extra.map(cn)].filter(x => x !== '—').join('・') || '—'].forEach(v => tr.append(el('td', null, String(v))));
+    tb.append(tr);
+  }
+  wrap.append(tb); box.append(wrap);
+}
+async function storageInfo() {
+  const p = $('#storageinfo');
+  let s = `単語${S.entries.length.toLocaleString()}語、メモ${S.inbox.length}件を保存しています。`;
+  try {
+    if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); s += `使用量 約${(e.usage / 1048576).toFixed(1)}MB。`; }
+    if (navigator.storage && navigator.storage.persisted) s += (await navigator.storage.persisted()) ? '端末に固定保存されています。' : 'ホーム画面に追加して使うと、データが自動で消されにくくなります。';
+  } catch {}
+  p.textContent = s;
+}
+$('#wipe').onclick = async () => {
+  if (!confirm('単語帳のデータ（単語と画像）をこの端末からすべて削除します。メモは残ります。元に戻せません。よろしいですか？')) return;
+  const t = db.transaction(['entries', 'images', 'meta'], 'readwrite');
+  t.objectStore('entries').clear(); t.objectStore('images').clear(); t.objectStore('meta').delete('lastImport');
+  await done(t); await loadAll(); renderChips(); doSearch(); renderLastImport(); storageInfo(); toast('削除しました');
+};
+
+/* ========== テーマ ========== */
+function applyTheme(v) {
+  if (v === 'light' || v === 'dark') document.documentElement.setAttribute('data-theme', v); else document.documentElement.removeAttribute('data-theme');
+  document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeSet === (v || 'auto'))));
+}
+let theme = 'auto'; try { theme = localStorage.getItem('theme') || 'auto'; } catch {}
+applyTheme(theme);
+document.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => { theme = b.dataset.themeSet; try { localStorage.setItem('theme', theme); } catch {} applyTheme(theme); });
+
+/* ========== 画面切り替え ========== */
+function showView(v) {
+  S.view = v;
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+  $('#view-search').classList.toggle('hidden', v !== 'search');
+  $('#view-inbox').classList.toggle('hidden', v !== 'inbox');
+  $('#view-data').classList.toggle('hidden', v !== 'data');
+  $('#topbar').classList.toggle('hidden', v !== 'search');
+  if (v === 'inbox') renderInbox();
+  if (v === 'data') { renderLastImport(); storageInfo(); }
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showView(b.dataset.view));
+
+/* ========== 検索欄 ========== */
+const qEl = $('#q');
+qEl.addEventListener('input', () => { S.limit = 60; $('#clearq').classList.toggle('hidden', !qEl.value); doSearch(); });
+qEl.addEventListener('keydown', e => { if (e.key === 'Enter') qEl.blur(); });
+$('#clearq').onclick = ev => { ev.preventDefault(); qEl.value = ''; $('#clearq').classList.add('hidden'); doSearch(); qEl.focus(); };
+$('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSearch(); };
+
+/* ========== 音声検索（ブラウザが対応している場合のみ表示） ========== */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  let lang = 'ko'; try { lang = localStorage.getItem('voiceLang') || 'ko'; } catch {}
+  const lb = $('#langbtn'), mb = $('#micbtn');
+  const setLang = () => { lb.textContent = lang === 'ko' ? '한' : '日'; lb.setAttribute('aria-label', lang === 'ko' ? '音声入力：韓国語' : '音声入力：日本語'); };
+  setLang(); lb.classList.remove('hidden'); mb.classList.remove('hidden');
+  lb.onclick = () => { lang = lang === 'ko' ? 'ja' : 'ko'; try { localStorage.setItem('voiceLang', lang); } catch {} setLang(); };
+  let rec = null;
+  mb.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR(); rec.lang = lang === 'ko' ? 'ko-KR' : 'ja-JP'; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onresult = ev => { let t = ''; for (const r of ev.results) t += r[0].transcript; qEl.value = t.replace(/[。．.、]$/, ''); $('#clearq').classList.toggle('hidden', !qEl.value); doSearch(); };
+    rec.onerror = ev => { if (ev.error === 'network') toast('音声認識には通信が必要です。キーボードのマイクを使ってください'); else if (ev.error === 'not-allowed') toast('マイクの使用が許可されていません'); };
+    rec.onend = () => { mb.classList.remove('on'); rec = null; };
+    mb.classList.add('on');
+    try { rec.start(); } catch { mb.classList.remove('on'); rec = null; }
+  };
+}
+
+/* ========== 起動 ========== */
+(async () => {
+  try {
+    db = await openDB();
+    await loadAll();
+  } catch (e) {
+    $('#searchempty').append(el('p', 'empty', 'この端末ではデータを保存できません。プライベートブラウズを解除するか、別のブラウザで開いてください。'));
+    return;
+  }
+  renderChips(); doSearch(); renderInbox();
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
