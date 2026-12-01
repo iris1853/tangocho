@@ -244,7 +244,7 @@ dialog::backdrop { background: rgba(5,10,16,.55); }
       <p class="small">単語帳のExcelファイル（.xlsx）を選んでください。すべてのシートと貼り付けた画像を読み込み、この端末の中だけに保存します。取り込み直すと、前回の内容は新しいファイルの内容に置き換わります。</p>
       <div class="rowbtns">
         <label class="btn accent" for="file" style="display:inline-block">ファイルを選ぶ</label>
-        <input id="file" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
+        <input id="file" type="file" accept=".xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden">
       </div>
       <div id="importprog" class="hidden">
         <p class="small" id="importmsg"></p>
@@ -428,7 +428,7 @@ function runSearch(raw) {
       if (seen.has(e.id)) continue;
       e._bt = e._bt || bigrams(e._t); e._br = e._br || bigrams(e._r);
       const d = Math.max(dice(qb, e._bt), dice(qb, e._br));
-      if (d >= 0.4) fz.push({ e, s: d, fuzzy: true });
+      if (d >= 0.5) fz.push({ e, s: d, fuzzy: true });
     }
     fz.sort((a, b) => b.s - a.s);
     hits.push(...fz.slice(0, 30));
@@ -643,8 +643,8 @@ function textOf(node) { // ふりがな(rPh)は除いて文字だけを集める
   return s;
 }
 const HEAD = {
-  cat: /^(分野|カテゴリー?|区分|分類|ジャンル|分野名|분야|분류|category)$/i,
-  note: /(説明|備考|メモ|解説|補足|例文|설명|비고|참고|note|memo)/i,
+  cat: /^(分野|部門|カテゴリー?|区分|分類|ジャンル|分野名|분야|분류|부문|category)$/i,
+  note: /(説明|詳細|内容|参考|備考|メモ|解説|補足|例文|설명|내용|비고|참고|note|memo)/i,
   trans: /(日本語|일본어|訳|번역|意味|뜻|japanese|translation)/i,
   term: /(韓国語|한국어|原語|원어|原文|単語|用語|표현|단어|ハングル|korean|term|word)/i
 };
@@ -789,6 +789,10 @@ async function importExcel(file) {
   const progress = (m, f) => { msg.textContent = m; bar.style.width = Math.round((f || 0) * 100) + '%'; };
   try {
     progress('ファイルを開いています', 0.02);
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    if (head[0] === 0xD0 && head[1] === 0xCF && head[2] === 0x11 && head[3] === 0xE0) {
+      throw new Error('このファイルは古いExcel形式（.xls）です。Excelでファイルを開き、「名前を付けて保存」で種類を「Excel ブック (*.xlsx)」にして保存し直してから、その .xlsx ファイルを選んでください');
+    }
     const wb = await parseWorkbook(file, progress);
     progress('端末に保存しています', 0.95);
     const imgId = new Map(); let n = 0;
@@ -831,7 +835,7 @@ async function importExcel(file) {
   } catch (err) {
     console.error(err);
     progress('', 0); prog.classList.add('hidden');
-    res.append(el('p', null, `取り込めませんでした：${err.message || err}。.xlsx形式で保存されたファイルか確認してください（古い .xls 形式の場合は、Excelで「名前を付けて保存」から .xlsx を選んで保存し直してください）。`));
+    res.append(el('p', null, /\.xls）/.test(err.message || '') ? `取り込めませんでした。${err.message}。` : `取り込めませんでした：${err.message || err}。.xlsx形式で保存されたファイルか確認してください（古い .xls 形式の場合は、Excelで「名前を付けて保存」から .xlsx を選んで保存し直してください）。`));
   }
 }
 $('#file').addEventListener('change', ev => { const f = ev.target.files[0]; if (f) importExcel(f); ev.target.value = ''; });
