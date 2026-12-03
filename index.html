@@ -284,6 +284,15 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
 
 
 /* ===== 音声検索 ===== */
+button, .catbtn, .chip { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.kbhint { max-width: 1240px; margin: 10px auto 0; display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 12px;
+  background: var(--band-2); color: var(--band-ink); border: 1px solid var(--accent); border-radius: 10px; font-size: 13.5px; line-height: 1.5; }
+.kbhint[hidden] { display: none; }
+.kbhint > svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
+.kbhint span { flex: 1; min-width: 0; }
+.kbhint b { color: var(--accent); }
+.kbhint .iconbtn { color: var(--band-muted); width: 32px; height: 32px; }
+
 .inmic { flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted);
   display: grid; place-items: center; }
 .inmic svg { width: 22px; height: 22px; }
@@ -303,7 +312,7 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
 .vlang button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 .vbody { display: flex; align-items: center; gap: 16px; padding: 18px 4px 6px; }
 .vmic { flex: none; width: 76px; height: 76px; border-radius: 50%; border: 0; background: var(--ink); color: var(--bg);
-  display: grid; place-items: center; transition: background .2s, box-shadow .2s, transform .1s; }
+  display: grid; place-items: center; transition: transform .08s; }
 .vmic:active { transform: scale(.96); }
 .vmic svg { width: 34px; height: 34px; }
 .vmic.on { background: #E5484D; color: #fff; box-shadow: 0 0 0 7px rgba(229,72,77,.22); animation: vpulse 1.6s ease-in-out infinite; }
@@ -368,6 +377,11 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
     </label>
     <button class="lang hidden" id="langbtn" aria-label="音声入力の言語">한</button>
   </div>
+  </div>
+  <div class="kbhint" id="kbhint" hidden role="status">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+    <span>キーボードの<b>マイク</b>を押して話してください。話した言葉がそのまま検索欄に入り、検索されます。</span>
+    <button type="button" class="iconbtn" id="kbhintx" aria-label="案内を閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="catpick hidden" id="catpick">
     <button type="button" class="catbtn" id="catbtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="catlist">
@@ -503,7 +517,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 let toastTimer;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800); }
 
-const APP_VERSION = 'v7';
+const APP_VERSION = 'v8';
 /* ========== 端末内データベース (IndexedDB) ========== */
 const DB_NAME = 'tangocho-kj', DB_VER = 1;
 let db;
@@ -1228,10 +1242,14 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
       if ((ev.error === 'audio-capture') && stream) { // マイクの取り合い：波形の計測をやめてやり直す
         analyserBlocked = true; try { localStorage.setItem('voiceNoMeter', '1'); } catch {} stopMeter(); return;
       }
+      const blocked = ev.error === 'not-allowed' || ev.error === 'service-not-allowed';
+      if (blocked && IOS) { try { localStorage.setItem('voiceUseKeyboard', '1'); } catch {} useKeyboard = true; }
       const msg = ev.error === 'network' ? '音声認識には通信が必要です。通信できる場所で使うか、キーボードのマイクを使ってください'
-        : (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') ? 'マイクの使用が許可されていません。ブラウザの設定でマイクを許可してください'
+        : (blocked && IOS) ? 'このiPhoneでは、アプリ内の音声認識が使えません。次からは検索欄のマイクを押すと、キーボードの音声入力に切り替わります'
+        : blocked ? 'マイクの使用が許可されていません。ブラウザの設定でマイクを許可してください'
         : '音声を認識できませんでした（' + ev.error + '）';
-      manualStop = true; setStatus(msg, true);
+      manualStop = true; listening = false; setMicUI(false); stopMeter(); setStatus(msg, true);
+      try { rec.abort(); } catch {}
     };
     rec.onend = () => {
       if (!cur()) return;
@@ -1267,13 +1285,27 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
       if (qEl.value.trim()) setTimeout(() => { if (!listening) closeVoice(); }, 900);
     }
   }
+  const STANDALONE = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  let useKeyboard = !SR || (IOS && STANDALONE);
+  try { if (localStorage.getItem('voiceUseKeyboard') === '1') useKeyboard = true; } catch {}
+  const kh = $('#kbhint');
+  function keyboardMode() {
+    qEl.focus(); qEl.select();
+    kh.hidden = false; mb.classList.add('on');
+  }
+  qEl.addEventListener('blur', () => { setTimeout(() => { kh.hidden = true; mb.classList.remove('on'); }, 150); });
+  $('#kbhintx').onclick = () => { kh.hidden = true; };
   function openVoice() {
     box.hidden = false; sizeCanvas(); levels.fill(0); cancelAnimationFrame(raf); drawWave();
     if (!SR) { vm.disabled = true; setStatus('このブラウザは音声検索に対応していません。キーボードのマイクボタンで入力してください', true); }
     else { vm.disabled = false; setStatus('マイクを押して話してください'); }
   }
   function closeVoice() { if (listening || rec) stop(); setMicUI(false); box.hidden = true; cancelAnimationFrame(raf); }
-  mb.onclick = ev => { ev.preventDefault(); box.hidden ? openVoice() : closeVoice(); };
+  mb.onclick = ev => {
+    ev.preventDefault();
+    if (useKeyboard) { keyboardMode(); return; }
+    box.hidden ? openVoice() : closeVoice();
+  };
   vm.onclick = () => { listening ? stop() : begin(); };
   $('#vclose').onclick = closeVoice;
   window.addEventListener('resize', () => { if (!box.hidden) sizeCanvas(); });
