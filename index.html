@@ -1199,21 +1199,28 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
 
   /* --- 音声認識 --- */
   let rec = null, listening = false, base = '', manualStop = false;
+  function setMicUI(on) {
+    vm.classList.toggle('on', on); mb.classList.toggle('on', on);
+    vm.setAttribute('aria-label', on ? '音声認識を終了' : '音声認識を開始');
+  }
   const showText = t => { qEl.value = t; $('#clearq').classList.toggle('hidden', !qEl.value); S.limit = 60; doSearch(); };
   const setStatus = (t, err) => { st.textContent = t; st.classList.toggle('err', !!err); };
   function startRec() {
-    rec = new SR(); rec.lang = lang === 'ko' ? 'ko-KR' : 'ja-JP';
+    const me = new SR(); rec = me; const cur = () => rec === me;
+    rec.lang = lang === 'ko' ? 'ko-KR' : 'ja-JP';
     rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onsoundstart = () => { speechBoost = Math.max(speechBoost, 0.5); };
     rec.onspeechstart = () => { speechBoost = 1; };
     rec.onresult = ev => {
+      if (!cur() || (!listening && !manualStop)) return;
       speechBoost = 1; let fin = '', mid = '';
       for (let i = 0; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) fin += r[0].transcript; else mid += r[0].transcript; }
       const text = (base ? base + ' ' : '') + (fin + mid).trim();
       showText(text.replace(/[。．.、]+$/, '').trim());
-      setStatus(mid ? '聞き取り中… 赤いマイクを押すと終了します' : '認識しました。続けて話すこともできます');
+      if (listening) setStatus(mid ? '聞き取り中… 赤いマイクを押すと終了します' : '認識しました。続けて話すこともできます');
     };
     rec.onerror = ev => {
+      if (!cur()) return;
       if (ev.error === 'no-speech' || ev.error === 'aborted') return;
       if ((ev.error === 'audio-capture') && stream) { // マイクの取り合い：波形の計測をやめてやり直す
         analyserBlocked = true; try { localStorage.setItem('voiceNoMeter', '1'); } catch {} stopMeter(); return;
@@ -1224,6 +1231,7 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
       manualStop = true; setStatus(msg, true);
     };
     rec.onend = () => {
+      if (!cur()) return;
       if (listening && !manualStop) { base = qEl.value.trim(); try { startRec(); return; } catch {} }
       finish();
     };
@@ -1232,17 +1240,21 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
   function begin() {
     if (!SR) return;
     base = qEl.value.trim(); manualStop = false; listening = true;
-    vm.classList.add('on'); mb.classList.add('on'); vm.setAttribute('aria-label', '音声認識を終了');
+    setMicUI(true);
     setStatus('聞き取り中… 話し終えたら赤いマイクを押してください');
     speechBoost = 0.3;
     try { startRec(); } catch { finish(); setStatus('音声認識を開始できませんでした', true); return; }
     startMeter();
   }
-  function stop() { manualStop = true; if (rec) { try { rec.stop(); } catch { finish(); } } else finish(); }
+  function stop() {
+    manualStop = true; listening = false; setMicUI(false); stopMeter();
+    const r = rec;
+    if (r) { try { r.stop(); } catch {} setTimeout(() => { if (rec === r) { try { r.abort(); } catch {} finish(); } }, 1500); }
+    else finish();
+  }
   function finish() {
     const wasErr = st.classList.contains('err');
-    listening = false; rec = null; stopMeter();
-    vm.classList.remove('on'); mb.classList.remove('on'); vm.setAttribute('aria-label', '音声認識を開始');
+    listening = false; rec = null; stopMeter(); setMicUI(false);
     if (!wasErr) {
       setStatus(qEl.value.trim() ? `「${qEl.value.trim()}」で検索しました` : 'マイクを押して話してください');
       if (qEl.value.trim()) setTimeout(() => { if (!listening) closeVoice(); }, 900);
@@ -1253,7 +1265,7 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
     if (!SR) { vm.disabled = true; setStatus('このブラウザは音声検索に対応していません。キーボードのマイクボタンで入力してください', true); }
     else { vm.disabled = false; setStatus('マイクを押して話してください'); }
   }
-  function closeVoice() { if (listening) stop(); box.hidden = true; cancelAnimationFrame(raf); }
+  function closeVoice() { if (listening || rec) stop(); setMicUI(false); box.hidden = true; cancelAnimationFrame(raf); }
   mb.onclick = ev => { ev.preventDefault(); box.hidden ? openVoice() : closeVoice(); };
   vm.onclick = () => { listening ? stop() : begin(); };
   $('#vclose').onclick = closeVoice;
