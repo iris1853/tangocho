@@ -375,7 +375,6 @@ button, .catbtn, .chip { touch-action: manipulation; -webkit-tap-highlight-color
       </button>
       <button type="button" class="inmic" id="micbtn" aria-label="音声で検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
     </label>
-    <button class="lang hidden" id="langbtn" aria-label="音声入力の言語">한</button>
   </div>
   </div>
   <div class="kbhint" id="kbhint" hidden role="status">
@@ -517,7 +516,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 let toastTimer;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800); }
 
-const APP_VERSION = 'v8';
+const APP_VERSION = 'v9';
 /* ========== 端末内データベース (IndexedDB) ========== */
 const DB_NAME = 'tangocho-kj', DB_VER = 1;
 let db;
@@ -1157,16 +1156,13 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
 /* ========== 音声検索 ========== */
 (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const lb = $('#langbtn'), mb = $('#micbtn'), box = $('#voice'), vm = $('#vmic'), st = $('#vstatus'), cv = $('#vwave');
+  const mb = $('#micbtn'), box = $('#voice'), vm = $('#vmic'), st = $('#vstatus'), cv = $('#vwave');
   let lang = 'ko'; try { lang = localStorage.getItem('voiceLang') || 'ko'; } catch {}
   const setLang = v => {
     lang = v; try { localStorage.setItem('voiceLang', lang); } catch {}
-    lb.textContent = lang === 'ko' ? '한' : '日';
-    lb.setAttribute('aria-label', lang === 'ko' ? '音声入力：韓国語' : '音声入力：日本語');
     document.querySelectorAll('[data-vl]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vl === lang)));
   };
-  setLang(lang); lb.classList.remove('hidden');
-  lb.onclick = () => { if (listening) return; setLang(lang === 'ko' ? 'ja' : 'ko'); };
+  setLang(lang);
   document.querySelectorAll('[data-vl]').forEach(b => b.onclick = () => { if (!listening) setLang(b.dataset.vl); });
 
   /* --- 波形 --- */
