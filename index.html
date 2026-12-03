@@ -282,6 +282,43 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
   .fab { bottom: 28px; right: 28px; }
 }
 
+
+/* ===== カテゴリー（スマホ）・上へ戻る ===== */
+.catpick { position: relative; max-width: 1240px; margin: 0 auto; padding-top: 12px; }
+.catbtn { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 40px; padding: 0 12px 0 12px;
+  border-radius: 10px; background: var(--band-2); color: var(--band-ink); border: 1px solid var(--band-line); font-size: 14px; }
+.catbtn > svg { width: 18px; height: 18px; flex: none; }
+.catbtn .lbl { font-weight: 700; flex: none; }
+.catbtn .cur { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--band-muted); }
+.catbtn .cur { margin-left: -6px; }
+.catbtn .cur::before { content: "："; }
+.catbtn.on { background: var(--accent); color: #1A1206; border-color: transparent; }
+.catbtn.on .cur { color: #1A1206; font-weight: 700; }
+.catbtn .chev { transition: transform .15s; opacity: .8; }
+.catbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.catlist { position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; margin: 0; padding: 6px; list-style: none;
+  width: min(320px, 100%); max-height: 60vh; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.28); }
+.catlist li { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 8px; cursor: pointer; font-size: 15px; }
+.catlist li:hover, .catlist li.focus { background: var(--sel); }
+.catlist li .nm { flex: 1; min-width: 0; }
+.catlist li .ct { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.catlist li[aria-selected="true"] { font-weight: 700; }
+.catlist li[aria-selected="true"]::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.totop { position: fixed; right: 22px; bottom: calc(env(safe-area-inset-bottom, 0px) + 142px); z-index: 6;
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.totop[hidden] { display: none; }
+.totop svg { width: 22px; height: 22px; }
+@media (max-width: 959px) {
+  #sheetchips { display: none !important; }
+  .catpick { display: block; }
+}
+@media (min-width: 960px) {
+  .catpick { display: none !important; }
+  .totop { right: 34px; bottom: 96px; }
+}
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -300,6 +337,14 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
     <button class="lang hidden" id="langbtn" aria-label="音声入力の言語">한</button>
     <button class="mic hidden" id="micbtn" aria-label="音声で検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
   </div>
+  </div>
+  <div class="catpick hidden" id="catpick">
+    <button type="button" class="catbtn" id="catbtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="catlist">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span class="lbl">カテゴリー</span><span class="cur" id="catcur">すべて</span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <ul class="catlist" id="catlist" role="listbox" aria-label="カテゴリー" hidden></ul>
   </div>
   <div class="filters" id="sheetchips" role="group" aria-label="シートで絞り込み"></div>
   <div class="subfilter hidden" id="catrow">
@@ -368,6 +413,9 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
   </section>
 </main>
 
+<button class="totop" id="totop" aria-label="一番上に戻る" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>
+</button>
 <button class="fab" id="fab" aria-label="メモを追加">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
 </button>
@@ -549,7 +597,7 @@ function highlight(node, text, tokens) {
 let lastResult = { tokens: [], hits: [] };
 function renderChips() {
   const box = $('#sheetchips'); box.textContent = '';
-  if (!S.sheets.length) { box.classList.add('hidden'); $('#catrow').classList.add('hidden'); return; }
+  if (!S.sheets.length) { box.classList.add('hidden'); $('#catrow').classList.add('hidden'); $('#catpick').classList.add('hidden'); return; }
   box.classList.remove('hidden');
   const mk = (label, val, n) => {
     const b = el('button', 'chip', label); b.setAttribute('aria-pressed', String(S.sheet === val));
@@ -559,6 +607,7 @@ function renderChips() {
   };
   mk('すべて', null);
   for (const sh of S.sheets) mk(sh.name, sh.name, sh.count);
+  renderCatPicker();
   const sh = S.sheets.find(s => s.name === S.sheet);
   const row = $('#catrow'), sel = $('#catsel');
   if (sh && sh.cats.size > 1) {
@@ -1032,6 +1081,7 @@ function showView(v) {
   if (v === 'inbox') renderInbox();
   if (v === 'data') { renderLastImport(); storageInfo(); }
   window.scrollTo(0, 0);
+  updateToTop();
 }
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showView(b.dataset.view));
 
@@ -1061,6 +1111,40 @@ if (SR) {
     try { rec.start(); } catch { mb.classList.remove('on'); rec = null; }
   };
 }
+
+/* ========== カテゴリーのプルダウン（スマホ） ========== */
+function renderCatPicker() {
+  $('#catpick').classList.remove('hidden');
+  $('#catcur').textContent = S.sheet || 'すべて';
+  $('#catbtn').classList.toggle('on', !!S.sheet);
+  const ul = $('#catlist'); ul.textContent = '';
+  const total = S.entries.length;
+  const add = (label, val, n) => {
+    const li = el('li'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(S.sheet === val));
+    li.append(el('span', 'nm', label), el('span', 'ct', `${n.toLocaleString()}語`));
+    li.onclick = () => { closeCat(); S.sheet = val; S.cat = ''; S.limit = 60; renderChips(); doSearch(); window.scrollTo(0, 0); };
+    ul.append(li);
+  };
+  add('すべて', null, total);
+  for (const sh of S.sheets) add(sh.name, sh.name, sh.count);
+}
+function openCat() {
+  const ul = $('#catlist'); ul.hidden = false; $('#catbtn').setAttribute('aria-expanded', 'true');
+  const cur = ul.querySelector('[aria-selected="true"]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+}
+function closeCat() { $('#catlist').hidden = true; $('#catbtn').setAttribute('aria-expanded', 'false'); }
+$('#catbtn').onclick = e => { e.stopPropagation(); $('#catlist').hidden ? openCat() : closeCat(); };
+document.addEventListener('click', e => { if (!$('#catlist').hidden && !e.target.closest('#catpick')) closeCat(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#catlist').hidden) { closeCat(); $('#catbtn').focus(); } });
+
+/* ========== 一番上に戻る ========== */
+const toTop = $('#totop');
+function updateToTop() { toTop.hidden = !(S.view === 'search' && window.scrollY > 500); }
+window.addEventListener('scroll', updateToTop, { passive: true });
+toTop.onclick = () => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+};
 
 /* ========== ヘッダーの高さ（二画面表示用） ========== */
 try { new ResizeObserver(() => document.documentElement.style.setProperty('--hh', $('#topbar').offsetHeight + 'px')).observe($('#topbar')); } catch {}
