@@ -503,6 +503,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 let toastTimer;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800); }
 
+const APP_VERSION = 'v7';
 /* ========== 端末内データベース (IndexedDB) ========== */
 const DB_NAME = 'tangocho-kj', DB_VER = 1;
 let db;
@@ -1094,7 +1095,7 @@ function renderLastImport() {
 }
 async function storageInfo() {
   const p = $('#storageinfo');
-  let s = `単語${S.entries.length.toLocaleString()}語、メモ${S.inbox.length}件を保存しています。`;
+  let s = `アプリの版：${APP_VERSION}。単語${S.entries.length.toLocaleString()}語、メモ${S.inbox.length}件を保存しています。`;
   try {
     if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); s += `使用量 約${(e.usage / 1048576).toFixed(1)}MB。`; }
     if (navigator.storage && navigator.storage.persisted) s += (await navigator.storage.persisted()) ? '端末に固定保存されています。' : 'ホーム画面に追加して使うと、データが自動で消されにくくなります。';
@@ -1181,7 +1182,8 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
     }
     raf = requestAnimationFrame(drawWave);
   }
-  let analyserBlocked = false; try { analyserBlocked = localStorage.getItem('voiceNoMeter') === '1'; } catch {}
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let analyserBlocked = IOS; try { if (localStorage.getItem('voiceNoMeter') === '1') analyserBlocked = true; } catch {}
   async function startMeter() {
     if (analyserBlocked || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
     try {
@@ -1198,7 +1200,7 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
   }
 
   /* --- 音声認識 --- */
-  let rec = null, listening = false, base = '', manualStop = false;
+  let rec = null, listening = false, base = '', manualStop = false, quickEnds = 0;
   function setMicUI(on) {
     vm.classList.toggle('on', on); mb.classList.toggle('on', on);
     vm.setAttribute('aria-label', on ? '音声認識を終了' : '音声認識を開始');
@@ -1208,7 +1210,8 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
   function startRec() {
     const me = new SR(); rec = me; const cur = () => rec === me;
     rec.lang = lang === 'ko' ? 'ko-KR' : 'ja-JP';
-    rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.continuous = !IOS; rec.interimResults = true; rec.maxAlternatives = 1;
+    const startedAt = Date.now();
     rec.onsoundstart = () => { speechBoost = Math.max(speechBoost, 0.5); };
     rec.onspeechstart = () => { speechBoost = 1; };
     rec.onresult = ev => {
@@ -1232,14 +1235,18 @@ $('#catsel').onchange = () => { S.cat = $('#catsel').value; S.limit = 60; doSear
     };
     rec.onend = () => {
       if (!cur()) return;
-      if (listening && !manualStop) { base = qEl.value.trim(); try { startRec(); return; } catch {} }
+      if (listening && !manualStop) {
+        quickEnds = Date.now() - startedAt < 700 ? quickEnds + 1 : 0;
+        if (quickEnds < 3) { base = qEl.value.trim(); try { startRec(); return; } catch {} }
+        setStatus('音声認識がすぐに止まってしまいます。キーボードのマイクボタンで入力してください', true);
+      }
       finish();
     };
     rec.start();
   }
   function begin() {
     if (!SR) return;
-    base = qEl.value.trim(); manualStop = false; listening = true;
+    base = qEl.value.trim(); manualStop = false; listening = true; quickEnds = 0;
     setMicUI(true);
     setStatus('聞き取り中… 話し終えたら赤いマイクを押してください');
     speechBoost = 0.3;
@@ -1322,7 +1329,10 @@ window.matchMedia('(min-width: 960px)').addEventListener('change', () => doSearc
   }
   renderChips(); doSearch(); renderInbox();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+    // 新しい版が有効になったら一度だけ読み込み直す
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded || (typeof listening !== 'undefined' && listening)) return; reloaded = true; location.reload(); });
   }
 })();
 </script>
