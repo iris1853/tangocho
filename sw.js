@@ -1,5 +1,5 @@
 // オフライン用キャッシュ。アプリを更新したら VERSION の数字を上げる。
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = 'tangocho-' + VERSION;
 const FILES = ['./', './index.html', './jszip.min.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
